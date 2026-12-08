@@ -1,10 +1,15 @@
-// MiniMeg drawing library viewer - main app logic.
+// Drawing library viewer - main app logic.
 import { kvGet, kvSet, kvDel, listMeta, getBlob, savePdf, deletePdfs, clearLibrary } from './db.js';
 import { parseName, norm, classify, buildTree, matchesTokens, UNCAT } from './categories.js';
 import { parseConfigText, CONFIG_NAME } from './config.js';
 import { Lookup } from './lookup.js';
 
-const $ = id => document.getElementById(id);
+const APP_VERSION = '1.3';   // must equal <meta name="viewer-version"> in index.html
+
+// If index.html and the scripts ever come from different releases, a missing element must not crash startup.
+const missingIds = new Set();
+const stub = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : stub), set: () => true, apply: () => stub });
+const $ = id => { const el = document.getElementById(id); if (!el) { missingIds.add(id); return stub; } return el; };
 const state = {
   metas: [],            // stored PDF records straight from the database
   files: [],            // visible drawings: [{path,name,size,mtime,base,rev,tokens,key,category,sub}]
@@ -54,7 +59,7 @@ function useConfig(r, source, text) {
 function rebuildFiles() {
   const cfg = state.cfg;
   const all = state.metas.map(m => ({ ...m, ...parseName(m.name, cfg.revisionRe) }));
-  state.files = all.filter(f => !cfg.ignore.some(ig => matchesTokens(ig.tokens, f.tokens)));
+  state.files = all.filter(f => !cfg.ignore.some(ig => ig.exactKey ? f.key === ig.exactKey : matchesTokens(ig.tokens, f.tokens)));
   state.ignored = all.length - state.files.length;
   state.files.sort((a, b) => a.base.localeCompare(b.base, undefined, { numeric: true }));
   for (const f of state.files) {
@@ -111,10 +116,25 @@ async function walk(dir, prefix, out) {
   }
 }
 
+// Folder problems get one plain message: "Folder not connected: ...". Returns true if the scan worked.
+async function folderFailed(e) {
+  const why = e && e.name === 'NotAllowedError' || e && e.name === 'SecurityError' ? 'access to the folder was not allowed. Choose Connect folder and allow access.'
+    : e && e.name === 'NotFoundError' ? 'the folder was moved, renamed or is not available (is OneDrive finished syncing?). Connect it again.'
+    : (e && e.message) || 'unknown problem.';
+  if (e && (e.name === 'NotFoundError' || e.name === 'SecurityError')) { state.handle = null; await kvDel('dirHandle'); }
+  renderStatus();
+  toast('Folder not connected: ' + why, 9000);
+  console.error(e);
+  return false;
+}
+
 async function scanHandle(handle) {
   toast('Scanning folder…', 0);
-  const out = { items: [], cfgText: null }; await walk(handle, '', out);
-  await ingest(out.items, out.cfgText);
+  try {
+    const out = { items: [], cfgText: null }; await walk(handle, '', out);
+    await ingest(out.items, out.cfgText);
+    return true;
+  } catch (e) { return folderFailed(e); }
 }
 
 async function pickWithHandle() {
@@ -123,7 +143,7 @@ async function pickWithHandle() {
     state.handle = h; await kvSet('dirHandle', h);
     $('libDlg').close();
     await scanHandle(h);
-  } catch (e) { if (e.name !== 'AbortError') toast('Could not open folder: ' + e.message, 6000); }
+  } catch (e) { if (e.name !== 'AbortError') folderFailed(e); }
 }
 
 async function pickFromInput(e, hasRelPath) {
@@ -137,14 +157,15 @@ async function pickFromInput(e, hasRelPath) {
   await ingest(pdfs.map(f => ({ path: rel(f), file: f })), cfgFile ? await cfgFile.text() : null);
 }
 
-// Refresh button: rescan the remembered folder if we have one and may read it; otherwise open the chooser.
+// Folder button: rescan the remembered folder if we have one and may read it; otherwise open the chooser.
 async function refresh() {
   if (state.handle) {
     try {
       let perm = await state.handle.queryPermission({ mode: 'read' });
       if (perm !== 'granted') perm = await state.handle.requestPermission({ mode: 'read' });
       if (perm === 'granted') { await scanHandle(state.handle); return; }
-    } catch (e) { /* fall through to chooser */ }
+      toast('Folder not connected: access to the folder was not allowed.', 7000);
+    } catch (e) { await folderFailed(e); }
   }
   openLibDlg();
 }
@@ -160,12 +181,26 @@ function openLibDlg() {
 
 /* ------------------------------------------------------------------ rendering: header, tree, lists */
 function renderStatus() {
-  $('count').textContent = state.files.length ? `${state.files.length} drawings` : 'No library yet';
+  $('count').textContent = state.files.length ? `${state.files.length} drawings` : state.handle ? 'Folder connected, nothing scanned yet' : 'No folder connected';
+  renderFolderBtn();
   const cfgBit = state.cfgSource === 'folder' ? ` · Settings file${state.cfg.updated ? ' updated ' + state.cfg.updated : ''}`
     : state.cfgSource === 'loaded' ? ' · Using a settings file loaded by hand' : ' · Built-in settings';
   $('scanned').textContent = (state.lastScanned ? 'Last scanned ' + fmtDate(state.lastScanned) : '') + (state.files.length ? cfgBit : '') +
     (state.cfgError ? ' · ⚠ settings file error' : '');
-  document.title = state.cfg.libraryName || 'MiniMeg Drawing Library';
+  document.title = state.cfg.libraryName || 'Drawing library';
+}
+
+// The folder button says what it will do: Connect folder (nothing connected), Sync (folder remembered), Update files (files picked by hand).
+function renderFolderBtn() {
+  const b = $('folderBtn'), have = state.metas.length > 0;
+  const mode = state.handle ? 'sync' : have ? 'update' : 'connect';
+  const label = { connect: 'Connect folder', sync: 'Sync', update: 'Update files' }[mode];
+  $('folderIc').textContent = mode === 'connect' ? '+' : '\u21BB';
+  $('folderLbl').textContent = label;
+  b.setAttribute('aria-label', label);
+  b.title = mode === 'sync' ? 'Rescan the connected folder' : mode === 'update' ? 'Pick the files again to update' : 'Choose the folder with the drawings';
+  b.classList.toggle('attention', mode === 'connect');
+  $('menuBtn').hidden = !have && !state.files.length;
 }
 
 function fileRow(f, withCat = true) {
@@ -177,7 +212,7 @@ function fileRow(f, withCat = true) {
 }
 
 function renderTree() {
-  const tree = buildTree(state.files, state.cfg.rules);
+  const tree = buildTree(state.files, state.cfg);
   const root = $('tree'); root.replaceChildren();
   if (!tree.length) { root.innerHTML = '<div class="empty">Categories appear here once a library is loaded.</div>'; return; }
   const leaf = f => `<button type="button" class="tf" data-path="${esc(f.path)}"><span>${esc(f.base)}</span>${f.rev ? `<span class="badge">rev ${esc(f.rev)}</span>` : ''}</button>`;
@@ -195,9 +230,10 @@ function matchFiles(q) {
   for (const f of state.files) {
     const hay = norm(f.base + ' ' + f.category + ' ' + f.sub);
     if (!terms.every(t => hay.includes(t))) continue;
-    let rank = 2;
-    if (f.key === terms.join('')) rank = 0;
-    else if (f.key.startsWith(terms[0])) rank = 1;
+    let rank = 3;                                                   // matched only through its category
+    if (f.key === terms.join('')) rank = 0;                         // exactly this number
+    else if (f.key.startsWith(terms[0])) rank = 1;                  // number starts with the text
+    else if (terms.every(t => f.key.includes(t))) rank = 2;         // text is somewhere in the number
     out.push({ f, rank });
   }
   out.sort((a, b) => a.rank - b.rank || a.f.base.localeCompare(b.f.base, undefined, { numeric: true }));
@@ -218,7 +254,7 @@ function renderList() {
   $('listTitle').textContent = hits ? `${list.length} match${list.length === 1 ? '' : 'es'}` : 'All drawings';
   const el = $('list'); el.replaceChildren();
   if (!state.files.length) {
-    el.innerHTML = '<div class="empty">No drawings yet.<br><button type="button" class="chip" id="firstPick">Choose the PDF folder</button></div>';
+    el.innerHTML = '<div class="empty">No drawings yet.<br><button type="button" class="chip" id="firstPick">Connect folder</button></div>';
     $('firstPick').onclick = openLibDlg;
   } else if (!list.length) {
     el.innerHTML = '<div class="empty">Nothing matches that search.</div>';
@@ -451,8 +487,29 @@ function wire() {
 }
 
 /* ------------------------------------------------------------------ start */
+function showFatal(err, hint) {
+  const banner = document.createElement('div');
+  banner.className = 'fatal';
+  const folderish = err && ['NotFoundError', 'NotAllowedError', 'SecurityError'].includes(err.name);
+  banner.innerHTML = `<b>${folderish ? 'Folder not connected' : 'The viewer did not start properly'}</b><br>` +
+    esc(hint || (folderish ? 'Choose Connect folder and allow access.' : 'An old copy of the page may be stored in this browser. Press Reload. If it keeps happening, clear this site’s stored data in the browser settings.')) +
+    ` <button type="button" id="fatalReload">Reload</button>` +
+    (err ? `<details><summary>Technical detail</summary>${esc(err.name ? err.name + ': ' : '')}${esc(err.message || String(err))}</details>` : '');
+  document.body.prepend(banner);
+  const r = banner.querySelector('#fatalReload'); if (r) r.onclick = () => location.reload();
+}
+
 async function init() {
+  // Page and scripts from different releases? Reload once to pick up the new files; if that fails, say so plainly.
+  const pageVersion = (document.querySelector('meta[name="viewer-version"]') || {}).content;
+  if (pageVersion !== APP_VERSION) {
+    let tried = false; try { tried = sessionStorage.getItem('viewerReloaded') === APP_VERSION; sessionStorage.setItem('viewerReloaded', APP_VERSION); } catch {}
+    if (!tried) { location.reload(); return; }
+    showFatal(null, `The page files are out of date (page ${pageVersion || 'unknown'}, scripts ${APP_VERSION}). Clear this site’s stored data in the browser settings, then Reload.`);
+    return;
+  }
   wire();
+  if (missingIds.size) { showFatal(null, 'Part of the page did not load (' + [...missingIds].join(', ') + '). Clear this site’s stored data in the browser settings, then Reload.'); return; }
   state.settings = { ...state.settings, ...(await kvGet('settings') || {}) };
   state.recents = (await kvGet('recents')) || [];
   state.lastScanned = (await kvGet('lastScanned')) || null;
@@ -467,4 +524,4 @@ async function init() {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 }
-init().catch(err => { document.body.insertAdjacentHTML('afterbegin', `<pre style="padding:12px;color:#b42318">Startup error: ${esc(err.message)}</pre>`); console.error(err); });
+init().catch(err => { console.error(err); showFatal(err); });

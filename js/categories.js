@@ -5,13 +5,13 @@ export const tokenize = s => s.toUpperCase().split(/[\s\-_]+/).filter(Boolean);
 // Used for searching: ignore case, hyphens, spaces, underscores and dots.
 export const norm = s => s.toUpperCase().replace(/[\s\-_.]+/g, '');
 
-export const DEFAULT_REV = /rev([A-Za-z]{1,2})$/i;
+export const DEFAULT_REV = /[\s_-]?rev([A-Za-z0-9]{1,2})$/i;   // revA, revB, REV01, " REV01"
 
-// "EOE2FP-BASEFRAME-WrevB.pdf" -> base "EOE2FP-BASEFRAME-W", rev "B"
+// "AB100-PART-WrevB.pdf" -> base "AB100-PART-W", rev "B"
 export function parseName(filename, revRe = DEFAULT_REV) {
   const stem = filename.replace(/\.pdf$/i, '');
   const m = revRe.exec(stem);
-  const base = m ? stem.slice(0, m.index) : stem;
+  const base = (m ? stem.slice(0, m.index) : stem).trim();
   const rev = m ? (m[1] || '').toUpperCase() : '';
   return { base, rev, tokens: tokenize(base), key: norm(base) };
 }
@@ -43,13 +43,8 @@ export function classify(tokens, rules) {
 }
 
 // Group classified files into Category > Subcategory (order follows the order in minimeg.json).
-export function buildTree(files, rules) {
-  const catOrder = new Map(), subOrder = new Map();
-  rules.forEach(r => {
-    catOrder.set(r.category, Math.min(catOrder.get(r.category) ?? 1e9, r.order));
-    const k = r.category + '\u0000' + r.sub;
-    subOrder.set(k, Math.min(subOrder.get(k) ?? 1e9, r.order));
-  });
+export function buildTree(files, cfg) {
+  const catOrder = cfg.catOrder, subOrder = cfg.subOrder;   // position in the settings file, including categories that only hold pinned drawings
   const cats = new Map();
   for (const f of files) {
     const c = f.category, s = f.sub;

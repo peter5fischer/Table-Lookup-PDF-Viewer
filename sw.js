@@ -1,5 +1,5 @@
 // Offline cache for the app code only. PDFs are stored separately in IndexedDB by the app.
-const CACHE = 'minimeg-v1';
+const CACHE = 'viewer-v3';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/categories.js', 'js/config.js', 'js/lookup.js', 'js/viewer.js',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'minimeg.json',
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req).then(res => {
+    fetch(req, { cache: 'no-cache' }).then(res => {   // revalidate, so a stale browser cache can never mix old and new files
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html')))

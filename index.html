@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewer-version" content="1.3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f3a5f">
-<title>MiniMeg Drawing Library</title>
+<title>Drawing Library</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -13,13 +14,13 @@
 <body>
 
 <header id="top">
-  <div class="seg" role="group" aria-label="Open mode">
-    <button id="modeBrowser" type="button">In browser</button>
-    <button id="modeApp" type="button">In PDF app</button>
+  <div class="seg" role="group" aria-label="Open drawings in">
+    <button id="modeBrowser" type="button" title="Open drawings inside this page" aria-label="Open in browser">Browser</button>
+    <button id="modeApp" type="button" title="Hand drawings to the PDF app" aria-label="Open in PDF app">PDF app</button>
   </div>
   <button id="menuBtn" class="icon only-narrow" type="button" aria-label="Show categories">&#9776;</button>
   <span class="spacer"></span>
-  <button id="folderBtn" class="icon" type="button" aria-label="Choose or refresh library" title="Choose or refresh library">&#8635;</button>
+  <button id="folderBtn" class="pill" type="button"><span id="folderIc" aria-hidden="true">+</span><span id="folderLbl" class="lbl">Connect folder</span></button>
   <button id="settingsBtn" class="icon" type="button" aria-label="Settings" title="Settings">&#9881;</button>
 </header>
 <div id="status"><span id="count">No library yet</span><span id="scanned"></span></div>
@@ -33,7 +34,7 @@
 
   <main id="home">
     <div class="search-wrap">
-      <input id="search" type="search" placeholder="Find a drawing  (e.g. frontdoor, EOE2DR, h2b)" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input id="search" type="search" placeholder="Search drawings" autocomplete="off" autocapitalize="off" spellcheck="false">
     </div>
     <section id="recentsWrap" hidden>
       <h2>Recently viewed</h2>
@@ -64,12 +65,12 @@
 
 <!-- Choose library -->
 <dialog id="libDlg">
-  <h3>Choose the PDF library</h3>
+  <h3>Connect the drawing folder</h3>
   <p class="muted">The PDFs stay on this device. Nothing is uploaded.</p>
   <div class="stack">
-    <button id="pickHandle" type="button" class="big">Pick a folder (remembers it next time)</button>
-    <label class="big btn">Pick a folder (works on more browsers)<input id="pickDir" type="file" webkitdirectory hidden></label>
-    <label class="big btn">Pick PDF files (select all in folder)<input id="pickFiles" type="file" accept=".pdf,application/pdf" multiple hidden></label>
+    <button id="pickHandle" type="button" class="big">Connect folder (remembered next time)</button>
+    <label class="big btn">Connect folder (works on more browsers)<input id="pickDir" type="file" webkitdirectory hidden></label>
+    <label class="big btn">Pick files (select everything in the folder, including minimeg.json)<input id="pickFiles" type="file" accept=".pdf,application/pdf,.json,application/json" multiple hidden></label>
   </div>
   <p id="libNote" class="muted"></p>
   <form method="dialog"><button class="plain">Close</button></form>
@@ -85,17 +86,21 @@
 
   <h4>Default email recipient</h4>
   <input id="email" type="email" placeholder="name@company.com" autocomplete="off">
-  <p class="muted">Saved for the email button (coming in a later stage).</p>
+  <p class="muted">Saved for the email button (coming in a later stage). If left empty, the settings file’s default is used.</p>
 
-  <h4>Categories</h4>
-  <p id="catInfo" class="muted"></p>
+  <h4>Settings file (minimeg.json)</h4>
+  <p id="cfgInfo" class="muted"></p>
+  <div id="cfgProblems" class="muted"></div>
   <div class="stack inline">
-    <label class="btn">Load categories.csv<input id="catFile" type="file" accept=".csv,text/csv" hidden></label>
-    <button id="catDl" type="button">Download current</button>
-    <button id="catReset" type="button">Reset to built-in</button>
+    <label class="btn">Load a settings file<input id="cfgFile" type="file" accept=".json,application/json" hidden></label>
+    <button id="cfgDl" type="button">Download current</button>
+    <button id="cfgReset" type="button">Forget stored settings</button>
   </div>
-  <details><summary>View category table</summary><div id="catTable" class="tablewrap"></div></details>
+  <details><summary>Category rules</summary><div id="catTable" class="tablewrap"></div></details>
   <details><summary id="unmSum">Unmatched files</summary><div id="unmList" class="muted"></div></details>
+  <h4>Try a part number</h4>
+  <input id="testIn" type="text" placeholder="Part number" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p id="testOut" class="muted"></p>
 
   <h4>Library</h4>
   <div class="stack inline">

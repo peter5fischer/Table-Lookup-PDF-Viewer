@@ -38,7 +38,7 @@ export function validateConfig(raw) {
     libraryName: str(raw.libraryName),
     defaults: { openMode: null, emailRecipient: '' },
     revisionRe: DEFAULT_REV,
-    rules: [], categoryNames: [],
+    rules: [], categoryNames: [], catOrder: new Map(), subOrder: new Map(),
     ignore: [], overrides: new Map(), aliases: new Map(),
     normalizeRules: [], variantSuffixes: [],
   };
@@ -70,6 +70,7 @@ export function validateConfig(raw) {
     const name = str(c && c.name);
     if (!isObj(c) || !name) { problems.push(`categories item ${ci + 1}: needs a "name".`); return; }
     cfg.categoryNames.push(name);
+    cfg.catOrder.set(name, ci);
     const add = (patterns, sub, si) => {
       (Array.isArray(patterns) ? patterns : []).forEach(p => {
         const pat = str(p);
@@ -85,6 +86,7 @@ export function validateConfig(raw) {
     subs.forEach((s, si) => {
       const sn = str(s && s.name);
       if (!isObj(s) || !sn) { problems.push(`Category "${name}": subcategory ${si + 1} needs a "name".`); return; }
+      cfg.subOrder.set(name + '\u0000' + sn, si + 1);
       add(s.patterns, sn, si + 1);
     });
   });
@@ -92,8 +94,9 @@ export function validateConfig(raw) {
   // ignore: files to hide (same pattern style as categories)
   if (raw.ignore !== undefined && !Array.isArray(raw.ignore)) problems.push('"ignore" must be a list of patterns.');
   (Array.isArray(raw.ignore) ? raw.ignore : []).forEach(p => {
+    if (p && typeof p === 'object' && str(p.file)) { cfg.ignore.push({ pattern: str(p.file), exactKey: norm(p.file) }); return; }  // one exact drawing
     const pat = typeof p === 'string' ? p : p && p.pattern;
-    if (str(pat)) cfg.ignore.push({ pattern: str(pat), tokens: tokenize(pat) });
+    if (str(pat)) cfg.ignore.push({ pattern: str(pat), tokens: tokenize(pat) });                                                   // every drawing matching the pattern
   });
 
   // overrides: pin one specific drawing to a category (edge cases)
@@ -104,7 +107,7 @@ export function validateConfig(raw) {
     cfg.overrides.set(norm(file), { file, category, sub: str(o.subcategory), note: str(o.note) });
   });
 
-  // normalize: text fixes applied to both sides before lookup (e.g. stray "2" in EOE2)
+  // normalize: text fixes applied to both sides before lookup
   if (raw.normalize !== undefined && !Array.isArray(raw.normalize)) problems.push('"normalize" must be a list.');
   (Array.isArray(raw.normalize) ? raw.normalize : []).forEach((n, i) => {
     try {

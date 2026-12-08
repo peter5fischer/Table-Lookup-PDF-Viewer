@@ -2,7 +2,7 @@
 // Layers, in order:  1 exact (after normalize)  2 variant suffix stripped  3 alias from minimeg.json  4 no match.
 import { norm } from './categories.js';
 
-const revRank = r => (r ? r.length * 100 + [...r].reduce((n, ch) => n * 27 + (ch.charCodeAt(0) - 64), 0) : 0);
+const revRank = r => (r ? r.length * 1e6 + [...r].reduce((n, ch) => n * 128 + ch.charCodeAt(0), 0) : 0);
 
 export class Lookup {
   constructor(files, cfg) {
