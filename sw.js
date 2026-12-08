@@ -1,8 +1,8 @@
 // Offline cache for the app code only. PDFs are stored separately in IndexedDB by the app.
-const CACHE = 'viewer-v3';
+const CACHE = 'viewer-v4';
 const SHELL = [
-  './', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/categories.js', 'js/config.js', 'js/lookup.js', 'js/viewer.js',
-  'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'minimeg.json',
+  './', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/categories.js', 'js/config.js', 'js/tree.js', 'js/viewer.js',
+  'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'defaults.json',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'
 ];
 self.addEventListener('install', e => {

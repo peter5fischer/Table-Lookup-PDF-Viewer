@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewer-version" content="1.3">
+<meta name="viewer-version" content="1.4">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f3a5f">
 <title>Drawing Library</title>
@@ -90,17 +90,15 @@
 
   <h4>Settings file (minimeg.json)</h4>
   <p id="cfgInfo" class="muted"></p>
+  <p id="scanCheck" class="muted"></p>
   <div id="cfgProblems" class="muted"></div>
   <div class="stack inline">
     <label class="btn">Load a settings file<input id="cfgFile" type="file" accept=".json,application/json" hidden></label>
     <button id="cfgDl" type="button">Download current</button>
     <button id="cfgReset" type="button">Forget stored settings</button>
   </div>
-  <details><summary>Category rules</summary><div id="catTable" class="tablewrap"></div></details>
-  <details><summary id="unmSum">Unmatched files</summary><div id="unmList" class="muted"></div></details>
-  <h4>Try a part number</h4>
-  <input id="testIn" type="text" placeholder="Part number" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <p id="testOut" class="muted"></p>
+  <details><summary>Category summary</summary><div id="catTable" class="tablewrap"></div></details>
+  <details><summary id="unmSum">Not in any category</summary><div id="unmList" class="muted"></div></details>
 
   <h4>Library</h4>
   <div class="stack inline">

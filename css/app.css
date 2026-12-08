@@ -118,3 +118,13 @@ details summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
   .vbar #vOut,.vbar #vIn{display:none}   /* phones pinch to zoom */
 }
 @media (max-width:480px){ button.pill:not(.attention) .lbl{display:none} button.pill:not(.attention){padding:0 10px} button.pill{font-size:14px;padding:0 10px} button.icon{min-width:44px} #top{gap:6px} .vbar button.icon{min-width:40px} .pg input{width:44px} .pg{margin:0} }
+
+/* parent drawings in the tree */
+#tree .nrow{display:flex;align-items:center}
+#tree .chev{flex:none;width:34px;min-height:var(--tap);display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--muted);font-size:16px;padding:0 0 0 12px;transition:transform .12s}
+#tree .chev.sp{pointer-events:none}
+#tree .chev[aria-expanded=true]{transform:rotate(90deg)}
+#tree .tf{padding-left:4px;flex:1;min-width:0}
+#tree .kids{margin-left:22px;border-left:2px solid var(--line)}
+#tree .kids[hidden]{display:none}
+.badge.kid{background:#fff;color:var(--muted);border-color:var(--line)}
